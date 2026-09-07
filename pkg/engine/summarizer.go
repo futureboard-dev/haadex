@@ -13,6 +13,10 @@ import (
 
 const (
 	maxContentChars = 6000
+	// maxOutputTokens caps the completion budget. Without it, some gateways
+	// (e.g. OpenRouter) request the model's entire context window as output,
+	// which the upstream rejects as exceeding the context length.
+	maxOutputTokens = 4096
 )
 
 // Summarizer calls a chat completion API to generate contextual descriptions.
@@ -51,6 +55,7 @@ type chatRequest struct {
 	Model          string        `json:"model"`
 	Messages       []chatMessage `json:"messages"`
 	ResponseFormat *chatFormat   `json:"response_format,omitempty"`
+	MaxTokens      int           `json:"max_tokens,omitempty"`
 }
 
 type chatMessage struct {
@@ -114,6 +119,7 @@ func (s *Summarizer) EnrichFile(ctx context.Context, filePath string, content st
 		Model:          s.model,
 		Messages:       []chatMessage{{Role: "user", Content: prompt}},
 		ResponseFormat: &chatFormat{Type: "json_object"},
+		MaxTokens:      maxOutputTokens,
 	}
 
 	var lastErr error

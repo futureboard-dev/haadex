@@ -242,3 +242,24 @@ func TestExtLang(t *testing.T) {
 		}
 	}
 }
+
+func TestEnrichFile_SendsMaxTokens(t *testing.T) {
+	var got chatRequest
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		if err := json.Unmarshal(body, &got); err != nil {
+			t.Errorf("decode request: %v", err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		io.WriteString(w, `{"choices":[{"message":{"content":"{\"file_summary\":\"s\",\"symbols\":[]}"}}]}`)
+	}))
+	defer srv.Close()
+
+	s := newTestSummarizer(srv.URL)
+	if _, err := s.EnrichFile(context.Background(), "a.go", "package a", nil); err != nil {
+		t.Fatalf("EnrichFile: %v", err)
+	}
+	if got.MaxTokens != maxOutputTokens {
+		t.Errorf("max_tokens = %d, want %d", got.MaxTokens, maxOutputTokens)
+	}
+}
