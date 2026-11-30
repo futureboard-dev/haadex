@@ -631,7 +631,10 @@ func drawProgressBar(done, total, failed int, elapsed time.Duration, lastFile st
 		bar, pct*100, done, total, failedStr, rate, eta, last)
 
 	if isTTY {
-		fmt.Printf("\r\033[2K%s", line)
+		// Disable autowrap while drawing: if the line is wider than the
+		// terminal it would wrap, and \r only returns to the last wrapped
+		// row, leaving a stale copy above on every redraw.
+		fmt.Printf("\r\033[2K\033[?7l%s\033[?7h", line)
 		if final {
 			fmt.Println()
 		}
