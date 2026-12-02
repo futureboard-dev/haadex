@@ -106,11 +106,20 @@ func runIndex(cmd *cobra.Command, args []string) error {
 		return embeddingErr
 	}
 	embedder := engine.NewEmbedder(embeddingKey, embeddingBaseURL, embeddingModel)
-	store, err := engine.NewQdrantStore(qdrantURL, cfg.Collection, engine.EmbedDim)
+	dim, err := embedDim(cfg.Embedding)
+	if err != nil {
+		return err
+	}
+	store, err := engine.NewQdrantStore(qdrantURL, cfg.Collection, dim)
 	if err != nil {
 		return fmt.Errorf("qdrant: %w", err)
 	}
 	defer store.Close()
+	if !indexForce {
+		if err := store.VerifyDim(cmd.Context()); err != nil {
+			return err
+		}
+	}
 
 	dbPath := filepath.Join(root, haadexDir, "symbols.db")
 	db, err := engine.NewSQLiteStore(dbPath)
@@ -547,7 +556,7 @@ func runIndex(cmd *cobra.Command, args []string) error {
 		if eCount > 0 {
 			first, _ := firstEmbedErr.Load().(string)
 			fmt.Fprintf(os.Stderr, "  • %d embed batch error(s). First: %s\n", eCount, first)
-			fmt.Fprintln(os.Stderr, "  • Check OPENAI_API_KEY is valid and has access to text-embedding-3-large.")
+			fmt.Fprintf(os.Stderr, "  • Check the embedding API key is valid and has access to %s.\n", embeddingModel)
 		}
 		if uCount > 0 {
 			fmt.Fprintf(os.Stderr, "  • %d Qdrant upsert error(s). Check %s is reachable.\n", uCount, qdrantURL)

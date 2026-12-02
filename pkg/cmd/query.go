@@ -3,6 +3,7 @@ package cmd
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -60,7 +61,11 @@ func runQuery(cmd *cobra.Command, args []string) error {
 		return embeddingErr
 	}
 	embedder := engine.NewEmbedder(embeddingKey, embeddingBaseURL, embeddingModel)
-	store, err := engine.NewQdrantStore(qdrantURL, cfg.Collection, engine.EmbedDim)
+	dim, err := embedDim(cfg.Embedding)
+	if err != nil {
+		return err
+	}
+	store, err := engine.NewQdrantStore(qdrantURL, cfg.Collection, dim)
 	if err != nil {
 		return fmt.Errorf("qdrant: %w", err)
 	}
@@ -71,10 +76,14 @@ func runQuery(cmd *cobra.Command, args []string) error {
 	trigram, _ := db.SearchTrigram(q, queryLimit)
 
 	var semantic []engine.SearchResult
-	if vec, err := embedder.Embed(cmd.Context(), q); err == nil {
-		if sem, err := store.Search(vec, queryLimit); err == nil {
-			semantic = sem
-		}
+	if err := store.VerifyDim(cmd.Context()); err != nil {
+		fmt.Fprintf(os.Stderr, "warn: semantic layer skipped: %v\n", err)
+	} else if vec, err := embedder.Embed(cmd.Context(), q); err != nil {
+		fmt.Fprintf(os.Stderr, "warn: semantic layer unavailable: %v\n", err)
+	} else if sem, err := store.Search(vec, queryLimit); err != nil {
+		fmt.Fprintf(os.Stderr, "warn: semantic search failed: %v\n", err)
+	} else {
+		semantic = sem
 	}
 
 	// Rank and merge across layers
