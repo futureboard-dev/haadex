@@ -66,6 +66,19 @@ func (s *QdrantStore) ensureCollection(ctx context.Context) error {
 	})
 }
 
+// VerifyDim errors if the existing collection's vector size differs from the embedding model's.
+func (s *QdrantStore) VerifyDim(ctx context.Context) error {
+	info, err := s.client.GetCollectionInfo(ctx, s.collection)
+	if err != nil {
+		return fmt.Errorf("collection info: %w", err)
+	}
+	got := info.GetConfig().GetParams().GetVectorsConfig().GetParams().GetSize()
+	if got != s.dim {
+		return fmt.Errorf("collection %s stores %d-dim vectors but the embedding model returns %d; run `haadex index --force` to rebuild", s.collection, got, s.dim)
+	}
+	return nil
+}
+
 // Upsert adds or updates a chunk in Qdrant. Uses a hash of file+name as stable ID.
 func (s *QdrantStore) Upsert(chunk Chunk, vec []float32) error {
 	id := stableID(chunk.File + ":" + chunk.Name + ":" + fmt.Sprint(chunk.Line))

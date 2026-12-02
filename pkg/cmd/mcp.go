@@ -219,7 +219,11 @@ func handleSearchCode(args map[string]any) (string, error) {
 		return "", embeddingErr
 	}
 	embedder := engine.NewEmbedder(embeddingKey, embeddingBaseURL, embeddingModel)
-	store, err := engine.NewQdrantStore(getQdrantURL(), cfg.Collection, engine.EmbedDim)
+	dim, err := embedDim(cfg.Embedding)
+	if err != nil {
+		return "", err
+	}
+	store, err := engine.NewQdrantStore(getQdrantURL(), cfg.Collection, dim)
 	if err != nil {
 		return "", fmt.Errorf("qdrant: %w", err)
 	}
@@ -232,8 +236,9 @@ func handleSearchCode(args map[string]any) (string, error) {
 	var warnings []string
 	var semantic []engine.SearchResult
 
-	vec, embedErr := embedder.Embed(context.Background(), query)
-	if embedErr != nil {
+	if dimErr := store.VerifyDim(context.Background()); dimErr != nil {
+		warnings = append(warnings, fmt.Sprintf("semantic layer skipped: %v", dimErr))
+	} else if vec, embedErr := embedder.Embed(context.Background(), query); embedErr != nil {
 		warnings = append(warnings, fmt.Sprintf("semantic layer unavailable: %v", embedErr))
 	} else {
 		sem, searchErr := store.Search(vec, limit)
@@ -308,11 +313,18 @@ func handleIndexDir(args map[string]any) (string, error) {
 		return "", embeddingErr
 	}
 	embedder := engine.NewEmbedder(embeddingKey, embeddingBaseURL, embeddingModel)
-	store, err := engine.NewQdrantStore(getQdrantURL(), cfg.Collection, engine.EmbedDim)
+	dim, err := embedDim(cfg.Embedding)
+	if err != nil {
+		return "", err
+	}
+	store, err := engine.NewQdrantStore(getQdrantURL(), cfg.Collection, dim)
 	if err != nil {
 		return "", fmt.Errorf("qdrant: %w", err)
 	}
 	defer store.Close()
+	if err := store.VerifyDim(context.Background()); err != nil {
+		return "", err
+	}
 
 	dbPath := filepath.Join(root, haadexDir, "symbols.db")
 	db, err := engine.NewSQLiteStore(dbPath)

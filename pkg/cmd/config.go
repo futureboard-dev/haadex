@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/futureboard-dev/haadex/pkg/engine"
 )
 
 // ModelConfig describes a model provider and authentication.
@@ -15,6 +17,8 @@ type ModelConfig struct {
 	APIKey   string `json:"api_key"`            // env var name to read the key from (e.g., "OPENAI_API_KEY")
 	BaseURL  string `json:"base_url,omitempty"` // optional custom base URL
 	Model    string `json:"model"`              // model identifier (e.g., "gpt-4o-mini" or "deepseek/deepseek-chat")
+	// Dimensions overrides the vector size for embedding models not in engine.KnownEmbedDims.
+	Dimensions int `json:"dimensions,omitempty"`
 }
 
 // HaadexConfig is stored in .haadex/config.json to anchor a project's index.
@@ -96,6 +100,17 @@ func getModelConfig(mc *ModelConfig, purpose string) (provider, apiKey, baseURL,
 	}
 
 	return mc.Provider, apiKeyValue, resolvedBaseURL, mc.Model, nil
+}
+
+// embedDim returns the vector size produced by the configured embedding model.
+func embedDim(mc *ModelConfig) (int, error) {
+	if mc.Dimensions > 0 {
+		return mc.Dimensions, nil
+	}
+	if d, ok := engine.KnownEmbedDims[mc.Model]; ok {
+		return d, nil
+	}
+	return 0, fmt.Errorf("unknown vector size for embedding model %q; set \"dimensions\" in .haadex/config.json", mc.Model)
 }
 
 func getEnrichmentKey() string { return os.Getenv("OPENROUTER_API_KEY") }

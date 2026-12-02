@@ -10,7 +10,12 @@ import (
 	"time"
 )
 
-const EmbedDim = 3072
+// KnownEmbedDims maps embedding models to their default vector size.
+var KnownEmbedDims = map[string]int{
+	"text-embedding-3-small": 1536,
+	"text-embedding-3-large": 3072,
+	"text-embedding-ada-002": 1536,
+}
 
 // Embedder generates vector embeddings via an embeddings API.
 type Embedder struct {
